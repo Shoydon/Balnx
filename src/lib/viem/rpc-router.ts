@@ -1,6 +1,6 @@
 import type { PublicClient } from "viem";
 
-import { getChainById } from "@/config/chains";
+import { resolveChainById } from "@/config/chains";
 import { resolvePaidEndpoint } from "@/config/providers";
 import type { ChainDefinition } from "@/types/chain";
 import type {
@@ -28,6 +28,8 @@ export type ConnectionTarget = "auto" | "paid" | "public";
 
 export interface RpcRouterOptions {
   signal?: AbortSignal;
+  /** Additional chains beyond the built-in registry (custom networks). */
+  chains?: readonly ChainDefinition[];
 }
 
 export interface FallbackSuccess<T> {
@@ -96,6 +98,7 @@ function unconfiguredError(chain: ChainDefinition): RpcRouterError {
 class RpcRouterImpl implements RpcRouter {
   private readonly settings: RpcSettings;
   private readonly signal?: AbortSignal;
+  private readonly chains: readonly ChainDefinition[];
   private readonly secrets: string[];
   private readonly clients = new Map<string, PublicClient>();
   private readonly verifiedUrls = new Set<string>();
@@ -103,6 +106,7 @@ class RpcRouterImpl implements RpcRouter {
   constructor(settings: RpcSettings, options: RpcRouterOptions = {}) {
     this.settings = settings;
     this.signal = options.signal;
+    this.chains = options.chains ?? [];
     this.secrets = [
       settings.apiKey.trim(),
       ...Object.values(settings.perChainUrls).map((url) => url.trim()),
@@ -180,7 +184,7 @@ class RpcRouterImpl implements RpcRouter {
   }
 
   private requireChain(chainId: number): ChainDefinition {
-    const chain = getChainById(chainId);
+    const chain = resolveChainById(chainId, this.chains);
     if (!chain) {
       throw new RpcRouterError({
         kind: "unsupported_chain",
@@ -286,7 +290,7 @@ class RpcRouterImpl implements RpcRouter {
     target: ConnectionTarget = "auto",
   ): Promise<ConnectionTestResult> {
     const checkedAt = Date.now();
-    const chain = getChainById(chainId);
+    const chain = resolveChainById(chainId, this.chains);
     if (!chain) {
       return {
         chainId,

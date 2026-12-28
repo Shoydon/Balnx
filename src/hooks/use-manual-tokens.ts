@@ -5,6 +5,7 @@ import { getAddress, isAddress, type Address } from "viem";
 
 import { isSupportedChainId } from "@/config/chains";
 import { isCuratedToken } from "@/config/tokens";
+import type { ChainDefinition } from "@/types/chain";
 import { readStorage, STORAGE_KEYS, writeStorage } from "@/lib/utils/storage";
 
 export type ManualTokenMap = Record<number, Address[]>;
@@ -13,7 +14,10 @@ export type AddManualTokenResult =
   | { ok: true }
   | { ok: false; message: string };
 
-function sanitize(input: unknown): ManualTokenMap {
+function sanitize(
+  input: unknown,
+  extraChains: readonly ChainDefinition[],
+): ManualTokenMap {
   const map: ManualTokenMap = {};
   if (!input || typeof input !== "object") return map;
 
@@ -21,7 +25,7 @@ function sanitize(input: unknown): ManualTokenMap {
     const chainId = Number(key);
     if (
       !Number.isInteger(chainId) ||
-      !isSupportedChainId(chainId) ||
+      !isSupportedChainId(chainId, extraChains) ||
       !Array.isArray(list)
     ) {
       continue;
@@ -46,11 +50,15 @@ export interface ManualTokensApi {
   byChain: ManualTokenMap;
   addToken: (chainId: number, addressInput: string) => AddManualTokenResult;
   removeToken: (chainId: number, address: Address) => void;
+  clearChain: (chainId: number) => void;
+  migrateChainId: (fromId: number, toId: number) => void;
 }
 
-export function useManualTokens(): ManualTokensApi {
+export function useManualTokens(
+  customChains: readonly ChainDefinition[] = [],
+): ManualTokensApi {
   const [byChain, setByChain] = useState<ManualTokenMap>(() =>
-    sanitize(readStorage<unknown>(STORAGE_KEYS.manualTokens, null)),
+    sanitize(readStorage<unknown>(STORAGE_KEYS.manualTokens, null), customChains),
   );
 
   useEffect(() => {
@@ -59,7 +67,7 @@ export function useManualTokens(): ManualTokensApi {
 
   const addToken = useCallback(
     (chainId: number, addressInput: string): AddManualTokenResult => {
-      if (!isSupportedChainId(chainId)) {
+      if (!isSupportedChainId(chainId, customChains)) {
         return { ok: false, message: "That network is not supported." };
       }
       const trimmed = addressInput.trim();
@@ -93,7 +101,7 @@ export function useManualTokens(): ManualTokensApi {
       }));
       return { ok: true };
     },
-    [byChain],
+    [byChain, customChains],
   );
 
   const removeToken = useCallback((chainId: number, address: Address) => {
@@ -110,5 +118,34 @@ export function useManualTokens(): ManualTokensApi {
     });
   }, []);
 
-  return { byChain, addToken, removeToken };
+  const clearChain = useCallback((chainId: number) => {
+    setByChain((previous) => {
+      if (!previous[chainId]) return previous;
+      const next = { ...previous };
+      delete next[chainId];
+      return next;
+    });
+  }, []);
+
+  const migrateChainId = useCallback((fromId: number, toId: number) => {
+    if (fromId === toId) return;
+    setByChain((previous) => {
+      const fromList = previous[fromId];
+      if (!fromList) return previous;
+      const merged: Address[] = [];
+      const seen = new Set<string>();
+      for (const address of [...(previous[toId] ?? []), ...fromList]) {
+        const key = address.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(address);
+      }
+      const next = { ...previous };
+      delete next[fromId];
+      if (merged.length > 0) next[toId] = merged;
+      return next;
+    });
+  }, []);
+
+  return { byChain, addToken, removeToken, clearChain, migrateChainId };
 }

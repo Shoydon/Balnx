@@ -15,10 +15,25 @@ export const RPC_REQUEST_TIMEOUT_MS = 12_000;
 /** Pause before trying the next endpoint so public RPCs are not hammered. */
 export const RPC_FALLBACK_BACKOFF_MS = 300;
 
-const viemChainCache = new Map<number, Chain>();
+const viemChainCache = new Map<string, Chain>();
+
+function chainCacheKey(chain: ChainDefinition): string {
+  const currency = chain.nativeCurrency;
+  return [
+    chain.id,
+    chain.name,
+    chain.kind,
+    currency.name,
+    currency.symbol,
+    currency.decimals,
+    chain.blockExplorerUrl,
+    chain.rpcUrls.join("\n"),
+  ].join("|");
+}
 
 export function toViemChain(chain: ChainDefinition): Chain {
-  const cached = viemChainCache.get(chain.id);
+  const cacheKey = chainCacheKey(chain);
+  const cached = viemChainCache.get(cacheKey);
   if (cached) return cached;
 
   const defined = defineChain({
@@ -37,7 +52,7 @@ export function toViemChain(chain: ChainDefinition): Chain {
     testnet: chain.kind === "testnet",
   });
 
-  viemChainCache.set(chain.id, defined);
+  viemChainCache.set(cacheKey, defined);
   return defined;
 }
 

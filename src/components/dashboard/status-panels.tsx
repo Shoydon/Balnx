@@ -5,7 +5,7 @@ import { CircleAlert, Layers, Radar, Wallet } from "lucide-react";
 
 import { ChainIcon } from "@/components/chains/chain-icon";
 import { Card } from "@/components/ui/card";
-import { CHAINS } from "@/config/chains";
+import { CHAINS, MAINNET_CHAINS, TESTNET_CHAINS } from "@/config/chains";
 import type { ChainDefinition } from "@/types/chain";
 import { shortenAddress } from "@/lib/utils/formatting";
 
@@ -27,7 +27,13 @@ const STEPS = [
   },
 ];
 
-export function OnboardingPanel() {
+export function OnboardingPanel({
+  customChains = [],
+}: {
+  customChains?: ChainDefinition[];
+}) {
+  const allChains = [...CHAINS, ...customChains];
+
   return (
     <Card className="mt-6 border-dashed">
       <div className="p-5 sm:p-6">
@@ -63,13 +69,17 @@ export function OnboardingPanel() {
             Supported
           </span>
           <span className="flex flex-wrap items-center gap-1.5">
-            {CHAINS.map((chain) => (
+            {allChains.map((chain) => (
               <span key={chain.id} title={chain.name}>
                 <ChainIcon chain={chain} className="size-5" />
               </span>
             ))}
           </span>
-          <span>6 mainnets · 6 testnets · public RPCs by default</span>
+          <span>
+            {MAINNET_CHAINS.length} mainnets · {TESTNET_CHAINS.length} testnets
+            {customChains.length > 0 ? ` · ${customChains.length} custom` : ""}{" "}
+            · public RPCs by default
+          </span>
         </div>
       </div>
     </Card>
@@ -114,8 +124,8 @@ export function NoChainsPanel() {
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             Open the network selector in the header and choose one or more
-            networks — mainnets, testnets, or both. Your selection is saved in
-            this browser.
+            networks — mainnets, testnets, custom networks, or any mix. Your
+            selection is saved in this browser.
           </p>
         </div>
       </div>

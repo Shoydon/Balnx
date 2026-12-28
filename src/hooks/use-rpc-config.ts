@@ -51,6 +51,7 @@ export interface RpcConfigApi {
   setApiKey: (apiKey: string) => void;
   setPerChainUrl: (chainId: number, url: string) => void;
   removePerChainUrl: (chainId: number) => void;
+  migrateChainId: (fromId: number, toId: number) => void;
   reset: () => void;
 }
 
@@ -90,6 +91,18 @@ export function useRpcConfig(): RpcConfigApi {
       const next = { ...prev.perChainUrls };
       delete next[chainId];
       return { ...prev, perChainUrls: next };
+    });
+  }, []);
+
+  const migrateChainId = useCallback((fromId: number, toId: number) => {
+    if (fromId === toId) return;
+    setSettings((prev) => {
+      const fromUrl = prev.perChainUrls[fromId];
+      if (!fromUrl) return prev;
+      const nextPerChain = { ...prev.perChainUrls };
+      delete nextPerChain[fromId];
+      if (!nextPerChain[toId]?.trim()) nextPerChain[toId] = fromUrl;
+      return { ...prev, perChainUrls: nextPerChain };
     });
   }, []);
 
@@ -150,6 +163,7 @@ export function useRpcConfig(): RpcConfigApi {
     setApiKey,
     setPerChainUrl,
     removePerChainUrl,
+    migrateChainId,
     reset,
   };
 }

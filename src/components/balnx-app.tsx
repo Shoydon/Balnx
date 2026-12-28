@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   CircleAlert,
   Layers,
@@ -26,17 +26,67 @@ import { AppHeader } from "@/components/layout/app-header";
 import { RpcSettings } from "@/components/rpc/rpc-settings";
 import { Button } from "@/components/ui/button";
 import { resolvePaidEndpoint } from "@/config/providers";
+import { useCustomChains } from "@/hooks/use-custom-chains";
 import { useManualTokens } from "@/hooks/use-manual-tokens";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { useRpcConfig } from "@/hooks/use-rpc-config";
 import { useSelectedChains } from "@/hooks/use-selected-chains";
 import { useWalletAddress } from "@/hooks/use-wallet-address";
+import type {
+  CustomChainActions,
+  CustomChainRecord,
+  CustomChainSaveResult,
+} from "@/types/chain";
 
 export function BalnxApp() {
+  const customNetworks = useCustomChains();
   const wallet = useWalletAddress();
-  const chains = useSelectedChains();
+  const chains = useSelectedChains(customNetworks.chains);
   const rpc = useRpcConfig();
-  const manualTokens = useManualTokens();
+  const manualTokens = useManualTokens(customNetworks.chains);
+
+  const addCustomChain = useCallback(
+    (input: CustomChainRecord): CustomChainSaveResult => {
+      const result = customNetworks.addChain(input);
+      if (!result.ok) return result;
+      chains.selectChain(result.chainId);
+      return { ok: true };
+    },
+    [chains, customNetworks],
+  );
+
+  const updateCustomChain = useCallback(
+    (originalId: number, input: CustomChainRecord): CustomChainSaveResult => {
+      const result = customNetworks.updateChain(originalId, input);
+      if (!result.ok) return result;
+      if (result.chainId !== originalId) {
+        chains.replaceChainId(originalId, result.chainId);
+        manualTokens.migrateChainId(originalId, result.chainId);
+        rpc.migrateChainId(originalId, result.chainId);
+      }
+      return { ok: true };
+    },
+    [chains, customNetworks, manualTokens, rpc],
+  );
+
+  const removeCustomChain = useCallback(
+    (chainId: number) => {
+      chains.deselectChain(chainId);
+      manualTokens.clearChain(chainId);
+      rpc.removePerChainUrl(chainId);
+      customNetworks.removeChain(chainId);
+    },
+    [chains, customNetworks, manualTokens, rpc],
+  );
+
+  const customChainActions = useMemo<CustomChainActions>(
+    () => ({
+      add: addCustomChain,
+      update: updateCustomChain,
+      remove: removeCustomChain,
+    }),
+    [addCustomChain, removeCustomChain, updateCustomChain],
+  );
 
   const [rpcOpen, setRpcOpen] = useState(false);
   const [autoRefreshMs, setAutoRefreshMs] = useState(0);
@@ -89,6 +139,8 @@ export function BalnxApp() {
     <div className="flex min-h-screen flex-col">
       <AppHeader
         chains={chains}
+        customChains={customNetworks.chains}
+        customChainActions={customChainActions}
         rpcStrategy={rpc.settings.strategy}
         paidConfiguredSelected={paidConfiguredSelected}
         onOpenRpcSettings={() => setRpcOpen(true)}
@@ -203,7 +255,7 @@ export function BalnxApp() {
         ) : null}
 
         {wallet.status === "empty" ? (
-          <OnboardingPanel />
+          <OnboardingPanel customChains={customNetworks.chains} />
         ) : wallet.status === "invalid" ? (
           <InvalidAddressPanel message={wallet.error} />
         ) : chains.selectedChains.length === 0 ? (
@@ -251,6 +303,7 @@ export function BalnxApp() {
             <TokenHoldingsTable
               holdings={portfolio.holdings}
               selectedChains={chains.selectedChains}
+              customChains={customNetworks.chains}
               tokenErrors={portfolio.tokenErrors}
               manualTokens={manualTokens}
               showZero={showZero}
@@ -288,6 +341,7 @@ export function BalnxApp() {
         onOpenChange={setRpcOpen}
         rpc={rpc}
         selectedChains={chains.selectedChains}
+        customChains={customNetworks.chains}
       />
     </div>
   );

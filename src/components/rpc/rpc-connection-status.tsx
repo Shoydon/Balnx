@@ -9,7 +9,7 @@ import {
 
 import { ChainIcon } from "@/components/chains/chain-icon";
 import { Button } from "@/components/ui/button";
-import { getChainById } from "@/config/chains";
+import { resolveChainById } from "@/config/chains";
 import type { ChainDefinition } from "@/types/chain";
 import type { ConnectionTestResult } from "@/types/rpc";
 import { errorKindLabel } from "@/lib/viem/errors";
@@ -22,6 +22,7 @@ export interface ConnectionTestEntry {
 
 interface RpcConnectionStatusProps {
   chains: ChainDefinition[];
+  customChains: ChainDefinition[];
   statuses: Record<number, ConnectionTestEntry>;
   isTesting: boolean;
   onTestSelected: () => void;
@@ -29,6 +30,7 @@ interface RpcConnectionStatusProps {
 
 export function RpcConnectionStatus({
   chains,
+  customChains,
   statuses,
   isTesting,
   onTestSelected,
@@ -37,7 +39,7 @@ export function RpcConnectionStatus({
   for (const key of Object.keys(statuses)) {
     const chainId = Number(key);
     if (listed.some((chain) => chain.id === chainId)) continue;
-    const chain = getChainById(chainId);
+    const chain = resolveChainById(chainId, customChains);
     if (chain) listed.push(chain);
   }
 

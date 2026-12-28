@@ -15,6 +15,54 @@ const FAMILY_COLORS: Record<ChainFamily, string> = {
   avalanche: "#e84142",
 };
 
+const CUSTOM_COLORS = [
+  "#2563eb",
+  "#7c3aed",
+  "#db2777",
+  "#ea580c",
+  "#059669",
+  "#0891b2",
+  "#4f46e5",
+  "#b45309",
+] as const;
+
+function customColor(chain: ChainDefinition): string {
+  let hash = 0;
+  const seed = `${chain.id}:${chain.name}`;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
+  }
+  return CUSTOM_COLORS[hash % CUSTOM_COLORS.length] ?? "#4f46e5";
+}
+
+function initialsOf(value: string): string {
+  const words = value.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}`.toUpperCase();
+  }
+  const word = words[0] ?? value.trim();
+  return word.slice(0, 2).toUpperCase() || "?";
+}
+
+function CustomChainGlyph({ chain }: { chain: ChainDefinition }) {
+  return (
+    <svg viewBox="0 0 32 32" className="size-full" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill={customColor(chain)} />
+      <text
+        x="16"
+        y="20.5"
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight="700"
+        fill="#fff"
+        fontFamily="ui-sans-serif, system-ui, sans-serif"
+      >
+        {initialsOf(chain.shortName || chain.name)}
+      </text>
+    </svg>
+  );
+}
+
 function FamilyGlyph({ family }: { family: ChainFamily }) {
   switch (family) {
     case "ethereum":
@@ -86,7 +134,11 @@ function FamilyGlyph({ family }: { family: ChainFamily }) {
 }
 
 function FallbackChainIcon({ chain }: { chain: ChainDefinition }) {
-  const color = FAMILY_COLORS[chain.family];
+  const family = chain.family;
+  if (chain.kind === "custom" || !family) {
+    return <CustomChainGlyph chain={chain} />;
+  }
+  const color = FAMILY_COLORS[family];
   const isTestnet = chain.kind === "testnet";
 
   return (
@@ -98,7 +150,7 @@ function FallbackChainIcon({ chain }: { chain: ChainDefinition }) {
         fill={isTestnet ? "#131b2d" : color}
       />
       <g opacity={isTestnet ? 0.82 : 1}>
-        <FamilyGlyph family={chain.family} />
+        <FamilyGlyph family={family} />
       </g>
     </svg>
   );

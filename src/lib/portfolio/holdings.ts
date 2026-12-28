@@ -1,8 +1,9 @@
 import {
-  getChainById,
   getExplorerAddressUrl,
   getExplorerTokenUrl,
+  resolveChainById,
 } from "@/config/chains";
+import type { ChainDefinition } from "@/types/chain";
 import type { ChainPortfolioResult, HoldingRow } from "@/types/portfolio";
 import { toApproximateNumber } from "@/lib/utils/formatting";
 
@@ -50,8 +51,9 @@ export function buildHoldingRows(
 export function explorerUrlForHolding(
   row: HoldingRow,
   walletAddress: string,
+  extraChains: readonly ChainDefinition[] = [],
 ): string | null {
-  const chain = getChainById(row.chainId);
+  const chain = resolveChainById(row.chainId, extraChains);
   if (!chain) return null;
   if (row.type === "native") {
     return getExplorerAddressUrl(chain, walletAddress);

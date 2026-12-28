@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils/cn";
 interface CustomRpcFormProps {
   rpc: RpcConfigApi;
   selectedChains: ChainDefinition[];
+  customChains: ChainDefinition[];
   paidCoverage: Record<number, boolean>;
   statuses: Record<number, ConnectionTestEntry>;
   onTestPaid: (chainId: number) => void;
@@ -184,6 +185,7 @@ function PerChainRow({
 export function CustomRpcForm({
   rpc,
   selectedChains,
+  customChains,
   paidCoverage,
   statuses,
   onTestPaid,
@@ -246,6 +248,9 @@ export function CustomRpcForm({
         {[
           { label: "Mainnets", chains: MAINNET_CHAINS },
           { label: "Testnets", chains: TESTNET_CHAINS },
+          ...(customChains.length > 0
+            ? [{ label: "Custom", chains: customChains }]
+            : []),
         ].map((section) => (
           <div key={section.label}>
             <p className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">

@@ -1,4 +1,4 @@
-import type { ChainDefinition } from "@/types/chain";
+import type { ChainDefinition, CustomChainRecord } from "@/types/chain";
 import {
   BASE_LOGO_URL,
   trustWalletChainLogo,
@@ -207,8 +207,39 @@ export function getChainById(chainId: number): ChainDefinition | undefined {
   return CHAIN_BY_ID.get(chainId);
 }
 
-export function isSupportedChainId(chainId: number): boolean {
-  return CHAIN_BY_ID.has(chainId);
+export function resolveChainById(
+  chainId: number,
+  extraChains: readonly ChainDefinition[] = [],
+): ChainDefinition | undefined {
+  return (
+    CHAIN_BY_ID.get(chainId) ??
+    extraChains.find((chain) => chain.id === chainId)
+  );
+}
+
+export function isSupportedChainId(
+  chainId: number,
+  extraChains: readonly ChainDefinition[] = [],
+): boolean {
+  return (
+    CHAIN_BY_ID.has(chainId) ||
+    extraChains.some((chain) => chain.id === chainId)
+  );
+}
+
+export function customChainToDefinition(
+  record: CustomChainRecord,
+): ChainDefinition {
+  return {
+    id: record.id,
+    key: `custom-${record.id}`,
+    name: record.name,
+    shortName: record.name,
+    kind: "custom",
+    nativeCurrency: record.nativeCurrency,
+    rpcUrls: record.rpcUrls,
+    blockExplorerUrl: record.blockExplorerUrl,
+  };
 }
 
 export function getExplorerAddressUrl(

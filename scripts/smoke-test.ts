@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { CHAINS, getChainById } from "@/config/chains";
+import { CHAINS, customChainToDefinition, getChainById } from "@/config/chains";
 import { fetchChainPortfolio } from "@/lib/portfolio/fetch-chain";
 import { createRpcRouter } from "@/lib/viem/rpc-router";
 import {
@@ -9,7 +9,12 @@ import {
   classifyRpcError,
 } from "@/lib/viem/errors";
 import { validateAddress } from "@/lib/validation/address";
+import {
+  parseCustomChainForm,
+  sanitizeCustomChains,
+} from "@/lib/validation/custom-chain";
 import { formatTokenAmount } from "@/lib/utils/formatting";
+import type { CustomChainRecord } from "@/types/chain";
 import type { RpcSettings } from "@/types/rpc";
 
 const results: Array<{ name: string; ok: boolean; detail: string }> = [];
@@ -54,6 +59,74 @@ async function main() {
     "checksum mismatch rejected",
   );
   check("empty input", validateAddress("   ").status === "empty", "empty state");
+
+  const customForm = parseCustomChainForm(
+    {
+      name: "Example Network",
+      chainId: "999999",
+      rpcUrls: "https://rpc.example.com",
+      blockExplorerUrl: "https://explorer.example.com/",
+      nativeName: "Example",
+      nativeSymbol: "EX",
+      nativeDecimals: "18",
+    },
+    { existingCustomIds: [], editingId: null },
+  );
+  check("custom network form validation", customForm.ok, customForm.ok ? "valid" : "rejected");
+  if (customForm.ok) {
+    const customChain = customChainToDefinition(customForm.value);
+    check(
+      "custom chain definition",
+      customChain.kind === "custom" &&
+        customChain.family === undefined &&
+        customChain.blockExplorerUrl === "https://explorer.example.com",
+      `${customChain.key} ${customChain.kind}`,
+    );
+  }
+  const customCollision = parseCustomChainForm(
+    {
+      name: "Collision",
+      chainId: "1",
+      rpcUrls: "https://rpc.example.com",
+      blockExplorerUrl: "https://explorer.example.com",
+      nativeName: "Ether",
+      nativeSymbol: "ETH",
+      nativeDecimals: "18",
+    },
+    { existingCustomIds: [], editingId: null },
+  );
+  check(
+    "custom network rejects built-in chain ID",
+    !customCollision.ok && Boolean(customCollision.errors.chainId),
+    !customCollision.ok ? (customCollision.errors.chainId ?? "") : "accepted",
+  );
+  const sanitizedCustom = sanitizeCustomChains([
+    { id: 1, name: "Built-in", rpcUrls: ["https://rpc.example.com"], blockExplorerUrl: "https://explorer.example.com", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 } },
+    { id: 999999, name: "Example Network", rpcUrls: ["https://rpc.example.com"], blockExplorerUrl: "https://explorer.example.com/", nativeCurrency: { name: "Example", symbol: "EX", decimals: 18 } },
+  ]);
+  check(
+    "custom chain storage sanitization",
+    sanitizedCustom.length === 1 &&
+      sanitizedCustom[0]?.id === 999999 &&
+      sanitizedCustom[0]?.blockExplorerUrl === "https://explorer.example.com",
+    `${sanitizedCustom.length} stored`,
+  );
+  const customRecord: CustomChainRecord = {
+    id: 999999,
+    name: "Example Network",
+    rpcUrls: ["https://rpc.example.com"],
+    blockExplorerUrl: "https://explorer.example.com",
+    nativeCurrency: { name: "Example", symbol: "EX", decimals: 18 },
+  };
+  const customRouter = createRpcRouter(freeSettings, {
+    chains: [customChainToDefinition(customRecord)],
+  });
+  const customTest = await customRouter.testConnection(999999, "paid");
+  check(
+    "custom chain resolved by router",
+    !customTest.ok && customTest.error?.kind === "unconfigured",
+    customTest.error?.message ?? "",
+  );
 
   const router = createRpcRouter(freeSettings);
   for (const chain of CHAINS) {
