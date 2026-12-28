@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import {
   ExternalLink,
   Info,
+  Plus,
   Search,
+  SlidersHorizontal,
   TriangleAlert,
 } from "lucide-react";
 
@@ -23,6 +25,11 @@ import {
 } from "@/components/ui/card";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -56,6 +63,132 @@ interface TokenHoldingsTableProps {
 interface HoldingGroup {
   chain: ChainDefinition;
   rows: HoldingRow[];
+}
+
+function countHoldings(rows: HoldingRow[]): number {
+  return rows.filter((row) => row.balance > 0n).length;
+}
+
+interface HoldingsFiltersFieldsProps {
+  stacked?: boolean;
+  activeNetworkFilter: string;
+  onNetworkFilterChange: (value: string) => void;
+  availableChains: ChainDefinition[];
+  sort: SortOption;
+  onSortChange: (value: SortOption) => void;
+  showZero: boolean;
+  onShowZeroChange: (value: boolean) => void;
+  groupByNetwork: boolean;
+  onGroupByNetworkChange: (value: boolean) => void;
+}
+
+function HoldingsFiltersFields({
+  stacked = false,
+  activeNetworkFilter,
+  onNetworkFilterChange,
+  availableChains,
+  sort,
+  onSortChange,
+  showZero,
+  onShowZeroChange,
+  groupByNetwork,
+  onGroupByNetworkChange,
+}: HoldingsFiltersFieldsProps) {
+  const networkSelect = (
+    <Select value={activeNetworkFilter} onValueChange={onNetworkFilterChange}>
+      <SelectTrigger
+        aria-label="Filter holdings by network"
+        className={stacked ? "w-full" : "w-[10.5rem]"}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All networks</SelectItem>
+        {availableChains.map((chain) => (
+          <SelectItem key={chain.id} value={String(chain.id)}>
+            {chain.shortName}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const sortSelect = (
+    <Select
+      value={sort}
+      onValueChange={(value) => onSortChange(value as SortOption)}
+    >
+      <SelectTrigger
+        aria-label="Sort holdings"
+        className={stacked ? "w-full" : "w-[11.5rem]"}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="balance-desc">Balance: high to low</SelectItem>
+        <SelectItem value="balance-asc">Balance: low to high</SelectItem>
+        <SelectItem value="name-asc">Token name A–Z</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+
+  if (stacked) {
+    return (
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-muted-foreground">
+            Network
+          </span>
+          {networkSelect}
+        </div>
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-muted-foreground">
+            Sort by
+          </span>
+          {sortSelect}
+        </div>
+        <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          Show zero balances
+          <Switch
+            checked={showZero}
+            onCheckedChange={onShowZeroChange}
+            aria-label="Show zero balances"
+          />
+        </label>
+        <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          Group by network
+          <Switch
+            checked={groupByNetwork}
+            onCheckedChange={onGroupByNetworkChange}
+            aria-label="Group holdings by network"
+          />
+        </label>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {networkSelect}
+      {sortSelect}
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Switch
+          checked={showZero}
+          onCheckedChange={onShowZeroChange}
+          aria-label="Show zero balances"
+        />
+        Show zero balances
+      </label>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Switch
+          checked={groupByNetwork}
+          onCheckedChange={onGroupByNetworkChange}
+          aria-label="Group holdings by network"
+        />
+        Group by network
+      </label>
+    </div>
+  );
 }
 
 function explorerUrlForRow(row: HoldingRow): string | null {
@@ -94,7 +227,13 @@ function HoldingIcon({
   );
 }
 
-function HoldingRowDesktop({ row }: { row: HoldingRow }) {
+function HoldingRowDesktop({
+  row,
+  showNetwork,
+}: {
+  row: HoldingRow;
+  showNetwork: boolean;
+}) {
   const chain = getChainById(row.chainId);
   const explorerUrl = explorerUrlForRow(row);
   const isZero = row.balance === 0n;
@@ -109,7 +248,7 @@ function HoldingRowDesktop({ row }: { row: HoldingRow }) {
               {row.name}
             </span>
             {row.source === "manual" ? (
-              <Badge variant="outline" className="px-1.5 py-0 text-[9px]">
+              <Badge variant="default" className="px-1.5 py-0 text-[9px]">
                 Imported
               </Badge>
             ) : null}
@@ -119,18 +258,20 @@ function HoldingRowDesktop({ row }: { row: HoldingRow }) {
       <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-xs text-muted-foreground">
         {row.symbol}
       </td>
-      <td className="whitespace-nowrap px-3.5 py-2.5">
-        <span className="inline-flex items-center gap-1.5 text-xs text-foreground">
-          {chain ? (
-            <>
-              <ChainIcon chain={chain} className="size-5" />
-              <span>{chain.shortName}</span>
-            </>
-          ) : (
-            <span>Chain {row.chainId}</span>
-          )}
-        </span>
-      </td>
+      {showNetwork ? (
+        <td className="whitespace-nowrap px-3.5 py-2.5">
+          <span className="inline-flex items-center gap-1.5 text-xs text-foreground">
+            {chain ? (
+              <>
+                <ChainIcon chain={chain} className="size-5" />
+                <span>{chain.shortName}</span>
+              </>
+            ) : (
+              <span>Chain {row.chainId}</span>
+            )}
+          </span>
+        </td>
+      ) : null}
       <td className="px-3.5 py-2.5">
         {row.type === "erc20" && row.contractAddress ? (
           <span className="inline-flex items-center gap-0.5">
@@ -156,7 +297,7 @@ function HoldingRowDesktop({ row }: { row: HoldingRow }) {
             ) : null}
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">Native asset</span>
+          <span className="text-xs text-muted-foreground">—</span>
         )}
       </td>
       <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
@@ -180,7 +321,13 @@ function HoldingRowDesktop({ row }: { row: HoldingRow }) {
   );
 }
 
-function HoldingCardMobile({ row }: { row: HoldingRow }) {
+function HoldingCardMobile({
+  row,
+  showNetwork,
+}: {
+  row: HoldingRow;
+  showNetwork: boolean;
+}) {
   const chain = getChainById(row.chainId);
   const explorerUrl = explorerUrlForRow(row);
   const isZero = row.balance === 0n;
@@ -194,20 +341,24 @@ function HoldingCardMobile({ row }: { row: HoldingRow }) {
             <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
               <span className="truncate">{row.name}</span>
               {row.source === "manual" ? (
-                <Badge variant="outline" className="px-1.5 py-0 text-[9px]">
+                <Badge variant="default" className="px-1.5 py-0 text-[9px]">
                   Imported
                 </Badge>
               ) : null}
             </p>
             <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
               <span className="font-mono">{row.symbol}</span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1">
-                {chain ? (
-                  <ChainIcon chain={chain} className="size-4" />
-                ) : null}
-                {chain?.shortName ?? `Chain ${row.chainId}`}
-              </span>
+              {showNetwork ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    {chain ? (
+                      <ChainIcon chain={chain} className="size-4" />
+                    ) : null}
+                    {chain?.shortName ?? `Chain ${row.chainId}`}
+                  </span>
+                </>
+              ) : null}
             </p>
           </div>
         </div>
@@ -244,9 +395,7 @@ function HoldingCardMobile({ row }: { row: HoldingRow }) {
                 </Button>
               ) : null}
             </span>
-          ) : (
-            <span>Native asset</span>
-          )}
+          ) : null}
         </div>
         <p
           className={cn(
@@ -275,6 +424,7 @@ export function TokenHoldingsTable({
   const [networkFilter, setNetworkFilter] = useState<string>("all");
   const [sort, setSort] = useState<SortOption>("balance-desc");
   const [groupByNetwork, setGroupByNetwork] = useState(true);
+  const [importOpen, setImportOpen] = useState(false);
 
   const availableChains = useMemo(() => {
     const ids = new Set(holdings.map((row) => row.chainId));
@@ -343,88 +493,99 @@ export function TokenHoldingsTable({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <CardTitle>Token holdings</CardTitle>
-              <Badge variant="secondary">{filteredRows.length}</Badge>
+              <Badge variant="secondary">{countHoldings(filteredRows)}</Badge>
             </div>
             <CardDescription>
               Native and ERC-20 balances across networks. Identical symbols on
               different chains remain separate holdings.
             </CardDescription>
           </div>
+          <Button
+            type="button"
+            variant={importOpen ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => setImportOpen((value) => !value)}
+            aria-expanded={importOpen}
+            aria-controls="manual-token-import"
+            className="shrink-0 gap-1.5"
+          >
+            <Plus className="size-3.5" />
+            Import token
+          </Button>
         </div>
 
         <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
-          <div className="relative w-full xl:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by token name or symbol"
-              aria-label="Search token holdings"
-              className="bg-background/70 pl-9"
-            />
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1 xl:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by token name or symbol"
+                aria-label="Search token holdings"
+                className="bg-background/70 pl-9"
+              />
+            </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0 gap-1.5 md:hidden"
+                  aria-label="Open holdings filters"
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                  Filters
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-[min(20rem,calc(100vw-2rem))] p-3"
+              >
+                <HoldingsFiltersFields
+                  stacked
+                  activeNetworkFilter={activeNetworkFilter}
+                  onNetworkFilterChange={setNetworkFilter}
+                  availableChains={availableChains}
+                  sort={sort}
+                  onSortChange={setSort}
+                  showZero={showZero}
+                  onShowZeroChange={onShowZeroChange}
+                  groupByNetwork={groupByNetwork}
+                  onGroupByNetworkChange={setGroupByNetwork}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={activeNetworkFilter} onValueChange={setNetworkFilter}>
-              <SelectTrigger
-                aria-label="Filter holdings by network"
-                className="w-[10.5rem]"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All networks</SelectItem>
-                {availableChains.map((chain) => (
-                  <SelectItem key={chain.id} value={String(chain.id)}>
-                    {chain.shortName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={sort}
-              onValueChange={(value) => setSort(value as SortOption)}
-            >
-              <SelectTrigger
-                aria-label="Sort holdings"
-                className="w-[11.5rem]"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="balance-desc">
-                  Balance: high to low
-                </SelectItem>
-                <SelectItem value="balance-asc">
-                  Balance: low to high
-                </SelectItem>
-                <SelectItem value="name-asc">Token name A–Z</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Switch
-                checked={showZero}
-                onCheckedChange={onShowZeroChange}
-                aria-label="Show zero balances"
-              />
-              Show zero balances
-            </label>
-
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Switch
-                checked={groupByNetwork}
-                onCheckedChange={setGroupByNetwork}
-                aria-label="Group holdings by network"
-              />
-              <span className="hidden sm:inline">Group by network</span>
-            </label>
+          <div className="hidden md:block">
+            <HoldingsFiltersFields
+              activeNetworkFilter={activeNetworkFilter}
+              onNetworkFilterChange={setNetworkFilter}
+              availableChains={availableChains}
+              sort={sort}
+              onSortChange={setSort}
+              showZero={showZero}
+              onShowZeroChange={onShowZeroChange}
+              groupByNetwork={groupByNetwork}
+              onGroupByNetworkChange={setGroupByNetwork}
+            />
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4 pt-5">
+        {importOpen ? (
+          <div id="manual-token-import">
+            <ManualTokenImport
+              chainOptions={selectedChains}
+              byChain={manualTokens.byChain}
+              addToken={manualTokens.addToken}
+              removeToken={manualTokens.removeToken}
+            />
+          </div>
+        ) : null}
+
         {tokenErrors.length > 0 ? (
           <div className="rounded-lg border border-warning/30 bg-warning/10 p-3.5 text-xs text-warning">
             <p className="flex items-center gap-1.5 font-medium">
@@ -466,9 +627,8 @@ export function TokenHoldingsTable({
               <span className="font-medium text-foreground">
                 No ERC-20 balances found.
               </span>{" "}
-              Balnx only checks the curated token list per network plus
-              contracts you import — plain RPC endpoints cannot enumerate every
-              token an address owns. Zero balances are hidden by default.
+              Zero balances are hidden by default. Use “Import token” above to
+              check another one.
             </p>
           </div>
         ) : null}
@@ -509,9 +669,11 @@ export function TokenHoldingsTable({
                     <th scope="col" className="px-3.5 py-2.5 font-semibold">
                       Symbol
                     </th>
-                    <th scope="col" className="px-3.5 py-2.5 font-semibold">
-                      Network
-                    </th>
+                    {!groupByNetwork ? (
+                      <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                        Network
+                      </th>
+                    ) : null}
                     <th scope="col" className="px-3.5 py-2.5 font-semibold">
                       Contract address
                     </th>
@@ -537,7 +699,7 @@ export function TokenHoldingsTable({
                     >
                       <tr className="bg-background/45">
                         <th
-                          colSpan={6}
+                          colSpan={groupByNetwork ? 5 : 6}
                           scope="colgroup"
                           className="px-3.5 py-2 text-left"
                         >
@@ -549,21 +711,31 @@ export function TokenHoldingsTable({
                             {group.chain.name}
                             <ChainKindBadge kind={group.chain.kind} />
                             <span className="font-normal text-muted-foreground">
-                              {group.rows.length}{" "}
-                              {group.rows.length === 1 ? "holding" : "holdings"}
+                              {countHoldings(group.rows)}{" "}
+                              {countHoldings(group.rows) === 1
+                                ? "holding"
+                                : "holdings"}
                             </span>
                           </span>
                         </th>
                       </tr>
                       {group.rows.map((row) => (
-                        <HoldingRowDesktop key={row.id} row={row} />
+                        <HoldingRowDesktop
+                          key={row.id}
+                          row={row}
+                          showNetwork={!groupByNetwork}
+                        />
                       ))}
                     </tbody>
                   ))
                 ) : (
                   <tbody>
                     {sortedRows.map((row) => (
-                      <HoldingRowDesktop key={row.id} row={row} />
+                      <HoldingRowDesktop
+                        key={row.id}
+                        row={row}
+                        showNetwork={!groupByNetwork}
+                      />
                     ))}
                   </tbody>
                 )}
@@ -579,12 +751,16 @@ export function TokenHoldingsTable({
                       {group.chain.name}
                       <ChainKindBadge kind={group.chain.kind} />
                       <span className="ml-auto font-normal text-muted-foreground">
-                        {group.rows.length}
+                        {countHoldings(group.rows)}
                       </span>
                     </div>
                     <ul className="space-y-2">
                       {group.rows.map((row) => (
-                        <HoldingCardMobile key={row.id} row={row} />
+                        <HoldingCardMobile
+                          key={row.id}
+                          row={row}
+                          showNetwork={!groupByNetwork}
+                        />
                       ))}
                     </ul>
                   </section>
@@ -592,20 +768,17 @@ export function TokenHoldingsTable({
               ) : (
                 <ul className="space-y-2">
                   {sortedRows.map((row) => (
-                    <HoldingCardMobile key={row.id} row={row} />
+                    <HoldingCardMobile
+                      key={row.id}
+                      row={row}
+                      showNetwork={!groupByNetwork}
+                    />
                   ))}
                 </ul>
               )}
             </div>
           </>
         )}
-
-        <ManualTokenImport
-          chainOptions={selectedChains}
-          byChain={manualTokens.byChain}
-          addToken={manualTokens.addToken}
-          removeToken={manualTokens.removeToken}
-        />
       </CardContent>
     </Card>
   );

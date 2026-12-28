@@ -122,14 +122,14 @@ export function ChainBalanceCard({
         <div className="flex min-w-0 items-center gap-3">
           <ChainIcon chain={chain} className="size-9" />
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p
+              className="truncate text-sm font-semibold text-foreground"
+              title={`Chain ID ${chain.id}`}
+            >
               {chain.name}
             </p>
             <div className="mt-1 flex items-center gap-1.5">
               <ChainKindBadge kind={chain.kind} />
-              <span className="font-mono text-[10px] text-muted-foreground">
-                Chain ID {chain.id}
-              </span>
             </div>
           </div>
         </div>
@@ -206,20 +206,14 @@ export function ChainBalanceCard({
                 {data.native.symbol}
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Native balance
-            </p>
 
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Coins className="size-3.5" />
                 {data.tokens.length === 0
-                  ? "No ERC-20 tokens checked"
-                  : `${nonzeroTokens} ERC-20 ${nonzeroTokens === 1 ? "token" : "tokens"} held`}
+                  ? "No ERC20 tokens checked"
+                  : `${nonzeroTokens} ERC20 ${nonzeroTokens === 1 ? "token" : "tokens"} held`}
               </span>
-              {data.tokens.length > nonzeroTokens ? (
-                <span>· {data.tokens.length} contracts checked</span>
-              ) : null}
               {data.tokenErrors.length > 0 ? (
                 <span className="text-warning">
                   · {data.tokenErrors.length} token call
@@ -250,7 +244,7 @@ export function ChainBalanceCard({
           {visibleTokens.length === 0 ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
               {data.tokens.length === 0
-                ? "No curated ERC-20 contracts exist for this network yet. Import a token contract below to check it."
+                ? "No curated tokens for this network yet — import a contract below to check one."
                 : "No ERC-20 balances to show. Turn on “Show zero balances” to see the contracts that were checked."}
             </p>
           ) : (
@@ -321,26 +315,16 @@ export function ChainBalanceCard({
       ) : null}
 
       <CardFooter className="justify-between gap-2 border-t border-border/70 px-5 py-3">
-        <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
-          <a
-            href={explorerUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 transition-colors hover:text-foreground"
-            title={`Open this wallet on the ${chain.name} block explorer`}
-          >
-            <ExternalLink className="size-3.5" />
-            Explorer
-          </a>
-          {data ? (
-            <span
-              className="hidden truncate sm:inline"
-              title={`${endpointSourceLabel(data.endpointSource)} · ${data.endpointHost}`}
-            >
-              {data.endpointHost}
-            </span>
-          ) : null}
-        </div>
+        <a
+          href={explorerUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          title={`Open this wallet on the ${chain.name} block explorer`}
+        >
+          <ExternalLink className="size-3.5" />
+          Explorer
+        </a>
         <Button
           type="button"
           variant="ghost"

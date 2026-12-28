@@ -73,14 +73,11 @@ export function WalletInput({ wallet }: { wallet: WalletAddressApi }) {
         ) : wallet.status === "valid" ? (
           <p className="flex items-start gap-1.5 text-success">
             <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
-            <span>
-              Valid EVM address · read-only lookup, no wallet connection required
-            </span>
+            <span>Valid EVM address</span>
           </p>
         ) : (
           <p className="text-muted-foreground">
-            Wallet addresses are public blockchain data. Paste any EVM address to
-            inspect it.
+            Wallet addresses are public blockchain data.
           </p>
         )}
       </div>

@@ -3,9 +3,6 @@
 import {
   CircleAlert,
   CircleCheck,
-  Clock,
-  Coins,
-  Layers,
   Loader2,
   TriangleAlert,
   Wallet,
@@ -20,9 +17,7 @@ import {
 } from "@/components/ui/card";
 import type { ChainDefinition } from "@/types/chain";
 import type { PortfolioStatus } from "@/types/portfolio";
-import { useRelativeTime } from "@/hooks/use-relative-time";
 import { shortenAddress } from "@/lib/utils/formatting";
-import { cn } from "@/lib/utils/cn";
 
 interface PortfolioOverviewProps {
   address: string;
@@ -31,7 +26,6 @@ interface PortfolioOverviewProps {
   successCount: number;
   failureCount: number;
   tokenCount: number;
-  lastRefreshedAt: number | null;
   failedChains: ChainDefinition[];
 }
 
@@ -82,51 +76,6 @@ function StatusBadge({
   }
 }
 
-function StatTile({
-  label,
-  value,
-  hint,
-  icon,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: React.ReactNode;
-  tone?: "default" | "success" | "destructive";
-}) {
-  return (
-    <div className="rounded-lg border border-border/70 bg-background/40 px-3.5 py-3">
-      <dt className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-        <span
-          className={cn(
-            "flex items-center text-muted-foreground",
-            tone === "success" && "text-success",
-            tone === "destructive" && "text-destructive",
-          )}
-        >
-          {icon}
-        </span>
-        {label}
-      </dt>
-      <dd className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">
-        <span
-          className={cn(
-            "font-mono text-xl font-semibold tabular-nums tracking-tight text-foreground",
-            tone === "success" && "text-success",
-            tone === "destructive" && "text-destructive",
-          )}
-        >
-          {value}
-        </span>
-        {hint ? (
-          <span className="text-[11px] text-muted-foreground">{hint}</span>
-        ) : null}
-      </dd>
-    </div>
-  );
-}
-
 export function PortfolioOverview({
   address,
   status,
@@ -134,26 +83,18 @@ export function PortfolioOverview({
   successCount,
   failureCount,
   tokenCount,
-  lastRefreshedAt,
   failedChains,
 }: PortfolioOverviewProps) {
   const isFetching = status === "loading";
-  const lastRefreshedLabel = useRelativeTime(lastRefreshedAt);
   const failedNames = failedChains.map((chain) => chain.shortName).join(", ");
 
   return (
     <Card>
       <CardHeader className="gap-3 pb-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-base">Portfolio overview</CardTitle>
-              <StatusBadge status={status} isFetching={isFetching} />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Read-only snapshot across your selected networks. Mainnet and
-              testnet holdings are listed separately.
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-base">Portfolio overview</CardTitle>
+            <StatusBadge status={status} isFetching={isFetching} />
           </div>
 
           <div className="flex max-w-full items-center gap-1 rounded-lg border border-border/80 bg-background/55 py-1 pl-2.5 pr-0.5">
@@ -167,37 +108,14 @@ export function PortfolioOverview({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          <StatTile
-            label="Networks selected"
-            value={String(selectedChains.length)}
-            icon={<Layers className="size-3.5" />}
-          />
-          <StatTile
-            label="Fetched"
-            value={String(successCount)}
-            icon={<CircleCheck className="size-3.5" />}
-            tone={successCount > 0 ? "success" : "default"}
-          />
-          <StatTile
-            label="Failed"
-            value={String(failureCount)}
-            icon={<CircleAlert className="size-3.5" />}
-            tone={failureCount > 0 ? "destructive" : "default"}
-          />
-          <StatTile
-            label="Tokens found"
-            value={String(tokenCount)}
-            hint="ERC-20 with balance"
-            icon={<Coins className="size-3.5" />}
-          />
-          <StatTile
-            label="Last refreshed"
-            value={lastRefreshedLabel}
-            icon={<Clock className="size-3.5" />}
-            tone="default"
-          />
-        </dl>
+        <p className="text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{successCount}</span> of{" "}
+          {selectedChains.length}{" "}
+          {selectedChains.length === 1 ? "network" : "networks"} fetched
+          <span aria-hidden="true"> · </span>
+          <span className="font-medium text-foreground">{tokenCount}</span>{" "}
+          ERC20 {tokenCount === 1 ? "token" : "tokens"} found
+        </p>
 
         {status === "partial" ? (
           <div
@@ -228,12 +146,6 @@ export function PortfolioOverview({
             </p>
           </div>
         ) : null}
-
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Token amounts are shown in native token units. USD valuations are
-          intentionally omitted because no reliable pricing source is
-          configured. Testnet assets are never assigned a fiat value.
-        </p>
       </CardContent>
     </Card>
   );

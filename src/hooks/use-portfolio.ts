@@ -55,7 +55,6 @@ export interface UsePortfolioResult {
   hasRequested: boolean;
   canFetch: boolean;
   fetchBalances: () => void;
-  refreshAll: () => void;
   refetchChain: (chainId: number) => void;
 }
 
@@ -216,8 +215,6 @@ export function usePortfolio(options: UsePortfolioOptions): UsePortfolioResult {
     });
   }, [address, selectedChains.length, hasRequested, queryClient]);
 
-  const refreshAll = fetchBalances;
-
   const refetchChain = useCallback(
     (chainId: number) => {
       const index = selectedChains.findIndex((chain) => chain.id === chainId);
@@ -241,7 +238,6 @@ export function usePortfolio(options: UsePortfolioOptions): UsePortfolioResult {
     hasRequested,
     canFetch: Boolean(address) && selectedChains.length > 0,
     fetchBalances,
-    refreshAll,
     refetchChain,
   };
 }
