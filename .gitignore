@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+build
+.DS_Store
+next-env.d.ts
+*.tsbuildinfo
+.env*
+
+# ai agents
+.commandcode/
