@@ -8,11 +8,17 @@ import { LogoMark } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import type { SelectedChainsApi } from "@/hooks/use-selected-chains";
+import type {
+  ChainDefinition,
+  CustomChainActions,
+} from "@/types/chain";
 import type { RpcStrategy } from "@/types/rpc";
 import { cn } from "@/lib/utils/cn";
 
 interface AppHeaderProps {
   chains: SelectedChainsApi;
+  customChains: ChainDefinition[];
+  customChainActions: CustomChainActions;
   rpcStrategy: RpcStrategy;
   paidConfiguredSelected: number;
   onOpenRpcSettings: () => void;
@@ -20,6 +26,8 @@ interface AppHeaderProps {
 
 export function AppHeader({
   chains,
+  customChains,
+  customChainActions,
   rpcStrategy,
   paidConfiguredSelected,
   onOpenRpcSettings,
@@ -49,12 +57,9 @@ export function AppHeader({
 
         <div className="ml-auto flex items-center gap-2">
           <ChainSelector
-            selectedIds={chains.selectedIds}
-            isSelected={chains.isSelected}
-            toggleChain={chains.toggleChain}
-            selectMainnets={chains.selectMainnets}
-            selectTestnets={chains.selectTestnets}
-            clear={chains.clear}
+            chains={chains}
+            customChains={customChains}
+            customChainActions={customChainActions}
           />
 
           <Button

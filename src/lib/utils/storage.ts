@@ -4,6 +4,7 @@ export const STORAGE_KEYS = {
   selectedChains: `${PREFIX}.selected-chains`,
   theme: `${PREFIX}.theme`,
   manualTokens: `${PREFIX}.manual-tokens`,
+  customChains: `${PREFIX}.custom-chains`,
 } as const;
 
 function hasWindow(): boolean {

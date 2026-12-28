@@ -79,7 +79,10 @@ export async function fetchChainPortfolio(
   return chainFetchSemaphore.run(async () => {
     throwIfAborted(params.signal);
 
-    const router = createRpcRouter(params.settings, { signal: params.signal });
+    const router = createRpcRouter(params.settings, {
+      signal: params.signal,
+      chains: [params.chain],
+    });
     const startedAt = performance.now();
     const requests = buildErc20Requests(params.chain.id, params.manualTokens);
 

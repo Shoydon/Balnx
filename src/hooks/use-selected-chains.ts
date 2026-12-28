@@ -13,15 +13,18 @@ import { readStorage, STORAGE_KEYS, writeStorage } from "@/lib/utils/storage";
 
 export const DEFAULT_SELECTED_CHAIN_IDS: number[] = [1, 8453, 42161];
 
-function sanitizeStoredIds(input: unknown): number[] | null {
+function sanitizeStoredIds(
+  input: unknown,
+  allChains: readonly ChainDefinition[],
+): number[] | null {
   if (!Array.isArray(input)) return null;
   const ids = new Set<number>();
   for (const item of input) {
-    if (typeof item === "number" && isSupportedChainId(item)) {
+    if (typeof item === "number" && Number.isInteger(item)) {
       ids.add(item);
     }
   }
-  return CHAINS.filter((chain) => ids.has(chain.id)).map((chain) => chain.id);
+  return allChains.filter((chain) => ids.has(chain.id)).map((chain) => chain.id);
 }
 
 export interface SelectedChainsApi {
@@ -30,15 +33,29 @@ export interface SelectedChainsApi {
   selectedSet: Set<number>;
   isSelected: (chainId: number) => boolean;
   toggleChain: (chainId: number) => void;
+  selectChain: (chainId: number) => void;
+  deselectChain: (chainId: number) => void;
+  replaceChainId: (fromId: number, toId: number) => void;
   selectMainnets: () => void;
   selectTestnets: () => void;
+  selectCustom: () => void;
   clear: () => void;
 }
 
-export function useSelectedChains(): SelectedChainsApi {
+export function useSelectedChains(
+  customChains: readonly ChainDefinition[] = [],
+): SelectedChainsApi {
+  const allChains = useMemo(
+    () => [...CHAINS, ...customChains],
+    [customChains],
+  );
+
   const [selectedIds, setSelectedIds] = useState<number[]>(() => {
     const stored = readStorage<unknown>(STORAGE_KEYS.selectedChains, null);
-    return sanitizeStoredIds(stored) ?? DEFAULT_SELECTED_CHAIN_IDS;
+    return (
+      sanitizeStoredIds(stored, [...CHAINS, ...customChains]) ??
+      DEFAULT_SELECTED_CHAIN_IDS
+    );
   });
 
   useEffect(() => {
@@ -48,8 +65,8 @@ export function useSelectedChains(): SelectedChainsApi {
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const selectedChains = useMemo(
-    () => CHAINS.filter((chain) => selectedSet.has(chain.id)),
-    [selectedSet],
+    () => allChains.filter((chain) => selectedSet.has(chain.id)),
+    [allChains, selectedSet],
   );
 
   const isSelected = useCallback(
@@ -57,16 +74,44 @@ export function useSelectedChains(): SelectedChainsApi {
     [selectedSet],
   );
 
-  const toggleChain = useCallback((chainId: number) => {
-    if (!isSupportedChainId(chainId)) return;
+  const toggleChain = useCallback(
+    (chainId: number) => {
+      if (!isSupportedChainId(chainId, customChains)) return;
+      setSelectedIds((previous) => {
+        const has = previous.includes(chainId);
+        const nextSet = new Set(previous);
+        if (has) nextSet.delete(chainId);
+        else nextSet.add(chainId);
+        return allChains
+          .filter((chain) => nextSet.has(chain.id))
+          .map((chain) => chain.id);
+      });
+    },
+    [allChains, customChains],
+  );
+
+  const selectChain = useCallback((chainId: number) => {
+    if (!Number.isInteger(chainId) || chainId <= 0) return;
     setSelectedIds((previous) => {
-      const has = previous.includes(chainId);
-      const nextSet = new Set(previous);
-      if (has) nextSet.delete(chainId);
-      else nextSet.add(chainId);
-      return CHAINS.filter((chain) => nextSet.has(chain.id)).map(
-        (chain) => chain.id,
-      );
+      if (previous.includes(chainId)) return previous;
+      return [...previous, chainId];
+    });
+  }, []);
+
+  const deselectChain = useCallback((chainId: number) => {
+    setSelectedIds((previous) =>
+      previous.includes(chainId)
+        ? previous.filter((id) => id !== chainId)
+        : previous,
+    );
+  }, []);
+
+  const replaceChainId = useCallback((fromId: number, toId: number) => {
+    if (fromId === toId) return;
+    setSelectedIds((previous) => {
+      if (!previous.includes(fromId)) return previous;
+      const mapped = previous.map((id) => (id === fromId ? toId : id));
+      return Array.from(new Set(mapped));
     });
   }, []);
 
@@ -74,21 +119,31 @@ export function useSelectedChains(): SelectedChainsApi {
     setSelectedIds((previous) => {
       const nextSet = new Set(previous);
       for (const chain of MAINNET_CHAINS) nextSet.add(chain.id);
-      return CHAINS.filter((chain) => nextSet.has(chain.id)).map(
-        (chain) => chain.id,
-      );
+      return allChains
+        .filter((chain) => nextSet.has(chain.id))
+        .map((chain) => chain.id);
     });
-  }, []);
+  }, [allChains]);
 
   const selectTestnets = useCallback(() => {
     setSelectedIds((previous) => {
       const nextSet = new Set(previous);
       for (const chain of TESTNET_CHAINS) nextSet.add(chain.id);
-      return CHAINS.filter((chain) => nextSet.has(chain.id)).map(
-        (chain) => chain.id,
-      );
+      return allChains
+        .filter((chain) => nextSet.has(chain.id))
+        .map((chain) => chain.id);
     });
-  }, []);
+  }, [allChains]);
+
+  const selectCustom = useCallback(() => {
+    setSelectedIds((previous) => {
+      const nextSet = new Set(previous);
+      for (const chain of customChains) nextSet.add(chain.id);
+      return allChains
+        .filter((chain) => nextSet.has(chain.id))
+        .map((chain) => chain.id);
+    });
+  }, [allChains, customChains]);
 
   const clear = useCallback(() => {
     setSelectedIds([]);
@@ -100,8 +155,12 @@ export function useSelectedChains(): SelectedChainsApi {
     selectedSet,
     isSelected,
     toggleChain,
+    selectChain,
+    deselectChain,
+    replaceChainId,
     selectMainnets,
     selectTestnets,
+    selectCustom,
     clear,
   };
 }

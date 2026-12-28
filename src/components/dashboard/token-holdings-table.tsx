@@ -38,7 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { getChainById, getExplorerTokenUrl } from "@/config/chains";
+import { getExplorerTokenUrl, resolveChainById } from "@/config/chains";
 import type { ManualTokensApi } from "@/hooks/use-manual-tokens";
 import type { HoldingRow } from "@/types/portfolio";
 import type { ChainDefinition } from "@/types/chain";
@@ -54,6 +54,7 @@ type SortOption = "balance-desc" | "balance-asc" | "name-asc";
 interface TokenHoldingsTableProps {
   holdings: HoldingRow[];
   selectedChains: ChainDefinition[];
+  customChains: ChainDefinition[];
   tokenErrors: TokenReadError[];
   manualTokens: ManualTokensApi;
   showZero: boolean;
@@ -191,9 +192,11 @@ function HoldingsFiltersFields({
   );
 }
 
-function explorerUrlForRow(row: HoldingRow): string | null {
+function explorerUrlForRow(
+  row: HoldingRow,
+  chain: ChainDefinition | undefined,
+): string | null {
   if (row.type !== "erc20" || !row.contractAddress) return null;
-  const chain = getChainById(row.chainId);
   if (!chain) return null;
   return getExplorerTokenUrl(chain, row.contractAddress);
 }
@@ -229,13 +232,14 @@ function HoldingIcon({
 
 function HoldingRowDesktop({
   row,
+  chain,
   showNetwork,
 }: {
   row: HoldingRow;
+  chain: ChainDefinition | undefined;
   showNetwork: boolean;
 }) {
-  const chain = getChainById(row.chainId);
-  const explorerUrl = explorerUrlForRow(row);
+  const explorerUrl = explorerUrlForRow(row, chain);
   const isZero = row.balance === 0n;
 
   return (
@@ -323,13 +327,14 @@ function HoldingRowDesktop({
 
 function HoldingCardMobile({
   row,
+  chain,
   showNetwork,
 }: {
   row: HoldingRow;
+  chain: ChainDefinition | undefined;
   showNetwork: boolean;
 }) {
-  const chain = getChainById(row.chainId);
-  const explorerUrl = explorerUrlForRow(row);
+  const explorerUrl = explorerUrlForRow(row, chain);
   const isZero = row.balance === 0n;
 
   return (
@@ -415,6 +420,7 @@ function HoldingCardMobile({
 export function TokenHoldingsTable({
   holdings,
   selectedChains,
+  customChains,
   tokenErrors,
   manualTokens,
   showZero,
@@ -425,6 +431,9 @@ export function TokenHoldingsTable({
   const [sort, setSort] = useState<SortOption>("balance-desc");
   const [groupByNetwork, setGroupByNetwork] = useState(true);
   const [importOpen, setImportOpen] = useState(false);
+
+  const chainFor = (chainId: number) =>
+    resolveChainById(chainId, customChains);
 
   const availableChains = useMemo(() => {
     const ids = new Set(holdings.map((row) => row.chainId));
@@ -579,6 +588,7 @@ export function TokenHoldingsTable({
           <div id="manual-token-import">
             <ManualTokenImport
               chainOptions={selectedChains}
+              customChains={customChains}
               byChain={manualTokens.byChain}
               addToken={manualTokens.addToken}
               removeToken={manualTokens.removeToken}
@@ -595,7 +605,7 @@ export function TokenHoldingsTable({
             </p>
             <ul className="mt-2 space-y-1.5">
               {tokenErrors.map((tokenError) => {
-                const chain = getChainById(tokenError.chainId);
+                const chain = chainFor(tokenError.chainId);
                 return (
                   <li
                     key={`${tokenError.chainId}:${tokenError.address}:${tokenError.source}`}
@@ -723,6 +733,7 @@ export function TokenHoldingsTable({
                         <HoldingRowDesktop
                           key={row.id}
                           row={row}
+                          chain={chainFor(row.chainId)}
                           showNetwork={!groupByNetwork}
                         />
                       ))}
@@ -734,6 +745,7 @@ export function TokenHoldingsTable({
                       <HoldingRowDesktop
                         key={row.id}
                         row={row}
+                        chain={chainFor(row.chainId)}
                         showNetwork={!groupByNetwork}
                       />
                     ))}
@@ -759,6 +771,7 @@ export function TokenHoldingsTable({
                         <HoldingCardMobile
                           key={row.id}
                           row={row}
+                          chain={chainFor(row.chainId)}
                           showNetwork={!groupByNetwork}
                         />
                       ))}
@@ -771,6 +784,7 @@ export function TokenHoldingsTable({
                     <HoldingCardMobile
                       key={row.id}
                       row={row}
+                      chain={chainFor(row.chainId)}
                       showNetwork={!groupByNetwork}
                     />
                   ))}

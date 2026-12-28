@@ -54,3 +54,25 @@ export function makeCandidate(
 ): EndpointCandidate {
   return { url, source, host: hostnameOf(url) };
 }
+
+export type RpcVerificationResult =
+  | { ok: true }
+  | { ok: false; message: string };
+
+/** Checks every RPC URL reports the expected chain ID via eth_chainId. */
+export async function verifyRpcEndpointChainIds(
+  chain: ChainDefinition,
+  urls: string[],
+): Promise<RpcVerificationResult> {
+  const probes = await Promise.all(
+    urls.map(async (url) => {
+      const candidate = makeCandidate(url, "public");
+      return { probe: await probeEndpoint(chain, candidate) };
+    }),
+  );
+
+  for (const { probe } of probes) {
+    if (!probe.ok) return { ok: false, message: probe.message };
+  }
+  return { ok: true };
+}

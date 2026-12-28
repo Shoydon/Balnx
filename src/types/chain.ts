@@ -1,4 +1,4 @@
-export type ChainKind = "mainnet" | "testnet";
+export type ChainKind = "mainnet" | "testnet" | "custom";
 
 export type ChainFamily =
   | "ethereum"
@@ -19,7 +19,8 @@ export interface ChainDefinition {
   key: string;
   name: string;
   shortName: string;
-  family: ChainFamily;
+  /** Built-in network family; custom networks have no family logo. */
+  family?: ChainFamily;
   kind: ChainKind;
   nativeCurrency: NativeCurrency;
   /** Public RPC endpoints, ordered by preference. */
@@ -27,4 +28,23 @@ export interface ChainDefinition {
   blockExplorerUrl: string;
   /** Self-hosted brand mark; falls back to a geometric glyph if missing or failing. */
   logoUrl?: string;
+}
+
+/** User-defined EVM network, persisted in localStorage. */
+export interface CustomChainRecord {
+  id: number;
+  name: string;
+  rpcUrls: string[];
+  blockExplorerUrl: string;
+  nativeCurrency: NativeCurrency;
+}
+
+export type CustomChainSaveResult =
+  | { ok: true }
+  | { ok: false; message: string };
+
+export interface CustomChainActions {
+  add: (input: CustomChainRecord) => CustomChainSaveResult;
+  update: (originalId: number, input: CustomChainRecord) => CustomChainSaveResult;
+  remove: (chainId: number) => void;
 }

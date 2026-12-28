@@ -8,7 +8,8 @@ Balnx is a client-side, read-only multichain portfolio tracker for EVM wallets. 
 
 ## Features
 
-- **Multi-chain selector** — 6 mainnets and 6 testnets, search, bulk select mainnets/testnets, clear all, per-network icons and badges, selection persisted in `localStorage`.
+- **Multi-chain selector** — 6 mainnets, 6 testnets, and user-defined custom EVM networks: search, bulk select mainnets/testnets/custom, clear all, per-network icons and badges, selection and custom networks persisted in `localStorage`.
+- **Custom networks** — add, edit, and remove EVM-compatible networks with name, chain ID, RPC URL(s), block explorer URL, and native currency. Inputs are validated and every RPC is checked with `eth_chainId` before saving. Custom networks appear everywhere built-in chains do.
 - **Wallet address input** — Viem validation (format + EIP-55 checksum), paste and clear buttons, inline errors, no wallet permissions requested.
 - **Concurrent fetching** — each selected network loads independently through TanStack Query; one failing network never blocks the others. Controlled concurrency, 12s request timeouts, endpoint fallback with backoff, manual refresh, optional auto-refresh (15s / 30s / 60s), and request cancellation.
 - **Portfolio dashboard** — wallet overview with selected/fetched/failed network counts, token count and last refresh time; expandable network cards; consolidated holdings table with search, network filter, balance sorting, grouping by network, copy contract address, block explorer links, and a show-zero-balances toggle.
@@ -29,6 +30,8 @@ Balnx is a client-side, read-only multichain portfolio tracker for EVM wallets. 
 | Avalanche C-Chain | 43114 | Avalanche Fuji | 43113 |
 
 The registry lives in `src/config/chains.ts`. Each entry carries chain ID, name, native currency, decimals, block explorer, verified public RPC URLs, logo URL, network family, and mainnet/testnet classification. Adding another EVM chain is a matter of adding an entry and optionally RPC provider mappings in `src/config/providers.ts`.
+
+Custom networks are defined from the network selector (Custom → Add). They are validated client-side, verified against `eth_chainId` before saving, and stored as browser-local definitions; the built-in registry is unchanged. Custom chains have their own `Custom` badge and a deterministic monogram icon instead of a family logo.
 
 All public RPC endpoints, Multicall3 deployments, and curated token metadata were verified against live networks.
 
@@ -61,7 +64,7 @@ Routing decisions live in `src/lib/viem/rpc-router.ts`; UI components never cons
 - **Free First (default):** tries each public endpoint for the chain, then the configured paid endpoint (provider API key or per-chain URL) only when the failure is infrastructure-related: network error, timeout, rate limit, HTTP error, invalid response, or chain-ID mismatch. Contract reverts, invalid addresses/params, and unauthorized paid keys do not trigger blind retries.
 - **Paid Only:** uses only the configured paid endpoint for each chain. Chains without one are reported as **Not configured** without network requests.
 - **Connection testing:** probes `eth_chainId`, checks it matches the expected chain, and reports latency or a classified error (network, timeout, rate limit, HTTP, unauthorized, invalid response, unsupported method, chain mismatch, invalid address/params, contract failure, unconfigured).
-- **Per-chain URLs** always take precedence over a provider-generated URL. QuickNode endpoints are chain-specific, so QuickNode uses per-chain URLs; custom URLs work the same way.
+- **Per-chain URLs** always take precedence over a provider-generated URL. QuickNode endpoints are chain-specific, so QuickNode uses per-chain URLs; custom URLs work the same way. Custom networks route through the same router: their configured RPC URLs are tried in Free First mode, and a per-chain URL overrides them. Provider API keys only build URLs for mapped built-in chains, so custom networks need a per-chain URL in Paid Only mode.
 
 Provider URL patterns:
 
@@ -80,7 +83,7 @@ Provider URL patterns:
 - They are cleared on page refresh and when **Reset configuration** is used.
 - API key fields use password inputs with show/hide controls.
 - Request URLs/paths are redacted from all displayed errors; only hostnames are shown for endpoints.
-- `localStorage` stores only the selected chain IDs, theme preference, and imported token contract addresses (all public data). Wallet addresses and RPC settings are not persisted.
+- `localStorage` stores only the selected chain IDs, theme preference, imported token contract addresses, and custom network definitions (name, chain ID, RPC URLs, explorer URL, native currency). Provider API keys and RPC settings overrides are not persisted. Wallet addresses are not persisted.
 - There is no backend proxy and no analytics.
 
 > Your API key is stored temporarily in browser memory and cleared when you refresh the page. Requests are sent directly to your selected RPC provider. Client-side API keys may be visible in browser network requests.
@@ -100,18 +103,19 @@ src/
     layout/            header, logo, theme toggle
     dashboard/         wallet input, overview, refresh controls, network cards,
                        holdings table, manual token import, status panels
-    chains/            chain selector, selector item, chain icon, kind badge
+    chains/            chain selector, selector item, custom network sheet,
+                       chain icon, kind badge
     rpc/               settings sheet, strategy/provider selectors, per-chain form,
                        connection status
     ui/                button, badge, card, input, label, select, sheet, popover,
-                       switch, skeleton, copy button
+                       switch, skeleton, copy button, textarea
   config/              chains, providers, curated tokens
-  hooks/               wallet address, selected chains, rpc config, portfolio,
-                       manual tokens, clipboard
+  hooks/               wallet address, selected chains, custom chains, rpc config,
+                       portfolio, manual tokens, clipboard
   lib/
     viem/              clients, balance, erc20, rpc-router, rpc-health, errors
     portfolio/         per-chain fetch orchestration, holdings flattening
-    validation/        address and RPC URL validation
+    validation/        address, RPC/explorer URL and custom network validation
     utils/             formatting, storage, concurrency, cn
   types/               chain, rpc, token, portfolio
 ```

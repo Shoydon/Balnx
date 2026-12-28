@@ -36,10 +36,10 @@ export function nativeAssetLogo(symbol: string): string | null {
  * where the repo has little coverage, so the UI shows a monogram instead.
  */
 export function trustWalletTokenLogo(
-  chain: { family: ChainFamily; kind: ChainKind },
+  chain: { family?: ChainFamily; kind: ChainKind },
   tokenAddress: string,
 ): string | null {
-  if (chain.kind !== "mainnet") return null;
+  if (chain.kind !== "mainnet" || !chain.family) return null;
   const slug = TRUSTWALLET_CHAIN_SLUGS[chain.family];
   return `${TRUSTWALLET_ASSETS_BASE}/${slug}/assets/${tokenAddress}/logo.png`;
 }

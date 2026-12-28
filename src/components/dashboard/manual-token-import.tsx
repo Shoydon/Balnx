@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getChainById } from "@/config/chains";
+import { resolveChainById } from "@/config/chains";
 import type {
   AddManualTokenResult,
   ManualTokenMap,
@@ -26,6 +26,7 @@ import { shortenAddress } from "@/lib/utils/formatting";
 
 interface ManualTokenImportProps {
   chainOptions: ChainDefinition[];
+  customChains: ChainDefinition[];
   byChain: ManualTokenMap;
   addToken: (chainId: number, address: string) => AddManualTokenResult;
   removeToken: (chainId: number, address: Address) => void;
@@ -33,6 +34,7 @@ interface ManualTokenImportProps {
 
 export function ManualTokenImport({
   chainOptions,
+  customChains,
   byChain,
   addToken,
   removeToken,
@@ -49,7 +51,7 @@ export function ManualTokenImport({
 
   const importedEntries = Object.entries(byChain).flatMap(
     ([key, tokens]) => {
-      const chain = getChainById(Number(key));
+      const chain = resolveChainById(Number(key), customChains);
       if (!chain || tokens.length === 0) return [];
       return [{ chain, tokens }];
     },

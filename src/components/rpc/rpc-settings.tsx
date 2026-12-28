@@ -46,6 +46,7 @@ interface RpcSettingsProps {
   onOpenChange: (open: boolean) => void;
   rpc: RpcConfigApi;
   selectedChains: ChainDefinition[];
+  customChains: ChainDefinition[];
 }
 
 function SectionHeading({ title, hint }: { title: string; hint?: string }) {
@@ -62,6 +63,7 @@ export function RpcSettings({
   onOpenChange,
   rpc,
   selectedChains,
+  customChains,
 }: RpcSettingsProps) {
   const provider = getProvider(rpc.settings.provider);
   const [showKey, setShowKey] = useState(false);
@@ -86,7 +88,9 @@ export function RpcSettings({
     async (chainIds: number[], target: ConnectionTarget) => {
       if (chainIds.length === 0) return;
       const signature = rpc.signature;
-      const router = createRpcRouter(rpc.appliedSettings);
+      const router = createRpcRouter(rpc.appliedSettings, {
+        chains: customChains,
+      });
 
       setStatusState((previous) => {
         const entries = {
@@ -109,7 +113,7 @@ export function RpcSettings({
         }),
       );
     },
-    [rpc.appliedSettings, rpc.signature],
+    [customChains, rpc.appliedSettings, rpc.signature],
   );
 
   const testSelected = useCallback(async () => {
@@ -305,6 +309,7 @@ export function RpcSettings({
             <CustomRpcForm
               rpc={rpc}
               selectedChains={selectedChains}
+              customChains={customChains}
               paidCoverage={paidCoverage}
               statuses={statuses}
               onTestPaid={testPaid}
@@ -318,6 +323,7 @@ export function RpcSettings({
             />
             <RpcConnectionStatus
               chains={selectedChains}
+              customChains={customChains}
               statuses={statuses}
               isTesting={isTestingSelected}
               onTestSelected={() => void testSelected()}
