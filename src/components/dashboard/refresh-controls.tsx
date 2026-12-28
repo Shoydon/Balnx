@@ -1,8 +1,5 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -21,7 +18,6 @@ interface RefreshControlsProps {
   lastRefreshedAt: number | null;
   autoRefreshMs: number;
   onAutoRefreshChange: (value: number) => void;
-  onRefresh: () => void;
 }
 
 export function RefreshControls({
@@ -29,7 +25,6 @@ export function RefreshControls({
   lastRefreshedAt,
   autoRefreshMs,
   onAutoRefreshChange,
-  onRefresh,
 }: RefreshControlsProps) {
   const relativeRefreshed = useRelativeTime(lastRefreshedAt);
 
@@ -77,20 +72,6 @@ export function RefreshControls({
             </SelectContent>
           </Select>
         </label>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onRefresh}
-          disabled={isFetching}
-          className="gap-1.5"
-        >
-          <RefreshCw
-            className={cn("size-3.5", isFetching && "animate-spin")}
-          />
-          Refresh
-        </Button>
       </div>
     </div>
   );

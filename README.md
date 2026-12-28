@@ -4,6 +4,8 @@
 
 Balnx is a client-side, read-only multichain portfolio tracker for EVM wallets. Paste an address, select any mix of mainnets and testnets, and view native and ERC-20 balances in one dashboard — with no login, no account, and no wallet connection.
 
+![Blnx dashboard showing native and ERC-20 balances across six testnets](./docs/screenshots/dashboard.png)
+
 ## Features
 
 - **Multi-chain selector** — 6 mainnets and 6 testnets, search, bulk select mainnets/testnets, clear all, per-network icons and badges, selection persisted in `localStorage`.

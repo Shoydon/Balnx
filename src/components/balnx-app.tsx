@@ -103,10 +103,8 @@ export function BalnxApp() {
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-[32px] sm:leading-tight">
             Every chain. <span className="text-primary">One view.</span>
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Paste any EVM wallet address, choose multiple networks, and fetch
-            native and ERC-20 balances together. Balnx never asks for keys,
-            signatures or transactions.
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
+            Paste any EVM wallet address, choose multiple networks, and fetch native and ERC-20 balances together.
           </p>
         </section>
 
@@ -224,7 +222,6 @@ export function BalnxApp() {
               successCount={portfolio.successCount}
               failureCount={portfolio.failureCount}
               tokenCount={portfolio.tokenCount}
-              lastRefreshedAt={portfolio.lastRefreshedAt}
               failedChains={failedChains}
             />
 
@@ -233,7 +230,6 @@ export function BalnxApp() {
               lastRefreshedAt={portfolio.lastRefreshedAt}
               autoRefreshMs={autoRefreshMs}
               onAutoRefreshChange={setAutoRefreshMs}
-              onRefresh={portfolio.refreshAll}
             />
 
             <section

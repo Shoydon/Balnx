@@ -13,7 +13,7 @@ const STEPS = [
   {
     number: "01",
     title: "Paste an address",
-    description: "Any 0x EVM wallet address. Read-only — no signature needed.",
+    description: "Any 0x EVM wallet address.",
   },
   {
     number: "02",
@@ -35,8 +35,8 @@ export function OnboardingPanel() {
           Start with any public wallet address
         </h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          No wallet connection, signature or account is needed. Paste an EVM
-          address above, pick the networks you care about, then fetch balances.
+          Paste an EVM address above, pick the networks you care about, then
+          fetch balances.
         </p>
 
         <ol className="mt-4 grid gap-2 sm:grid-cols-3">
